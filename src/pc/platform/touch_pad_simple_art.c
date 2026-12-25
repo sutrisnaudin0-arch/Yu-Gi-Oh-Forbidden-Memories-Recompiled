@@ -17,7 +17,6 @@ static const char *const labels[TOUCH_BUTTONS] = {
  * of them drawn whole into a layer and laid over the picture at the
  * opacity. The D-pad's arrows are dark discs without an edge in its ring. */
 #define FILL 0x2A2B30u
-#define FILL_ARROW 0x3A3B41u
 #define FILL_HELD 0x6E7078u
 #define EDGE 0xC8C9CEu
 #define INK 0xE6E7EBu
@@ -228,7 +227,7 @@ static void grow(int *x0, int *y0, int *x1, int *y1, int x, int y, int w, int h)
 
 void TouchPadArt_DrawSimple(MenuCanvas *canvas, int *x, int *y, int *w, int *h)
 {
-    int x0 = 1 << 30, y0 = 1 << 30, x1 = -(1 << 30), y1 = -(1 << 30), i, s, cx, cy;
+    int x0 = 1 << 30, y0 = 1 << 30, x1 = -(1 << 30), y1 = -(1 << 30), i;
     int opacity = Settings_Get(SET_TOUCH_OPACITY);
     unsigned light, held;
     MenuCanvas into;
@@ -248,37 +247,34 @@ void TouchPadArt_DrawSimple(MenuCanvas *canvas, int *x, int *y, int *w, int *h)
     into.alpha = 1;
     light = (unsigned)(opacity > 0 ? opacity : 25) * 255 / 100; /* the style's own: 25% */
     held = light * 2 > 255 ? 255 : light * 2;
-    s = TouchPad_Unit();
 
-    /* The D-pad's ring, under its arrows: all it takes a touch in. */
-    TouchPad_Centre(0, &cx, &cy);
-    {
-        int r = TouchPad_RingRadius(0);
-        begin(cx - r - 2, cy - r - 2, cx + r + 2, cy + r + 2);
-        shape(&into, 1, (float)(cx - r), (float)(cy - r), (float)(2 * r), (float)(2 * r), 0,
-              s / 24.0f > 1.5f ? s / 24.0f : 1.5f, 0, EDGE);
-        lay(canvas, cx - r - 2, cy - r - 2, cx + r + 2, cy + r + 2, light);
-        grow(&x0, &y0, &x1, &y1, cx - r, cy - r, 2 * r, 2 * r);
-    }
     for (i = 0; i < TOUCH_BUTTONS; i++) {
         TouchButton b = (TouchButton)i;
         int bx, by, bw, bh, down = TouchPad_Held(b), ex0, ey0, ex1, ey1;
         float edge;
         if (!TouchPad_Rect(b, &bx, &by, &bw, &bh)) continue;
         edge = bh / 26.0f > 1.5f ? bh / 26.0f : 1.5f;
-        if (b < TOUCH_L1) {
-            /* Discs: an arrow's a little inside its square, without an edge;
-             * a face button's a little beyond it, with one. */
-            int arrow = b <= TOUCH_RIGHT;
-            float r = arrow ? bw * 0.47f : bw * 0.58f, mx = bx + bw / 2.0f, my = by + bh / 2.0f;
+        if (b <= TOUCH_RIGHT) {
+            /* D-pad: four rounded square keys, as a cross. */
+            float side = bw * 0.96f, mx = bx + bw / 2.0f, my = by + bh / 2.0f;
+            ex0 = bx - 2;
+            ey0 = by - 2;
+            ex1 = bx + bw + 3;
+            ey1 = by + bh + 3;
+            begin(ex0, ey0, ex1, ey1);
+            shape(&into, 0, mx - side / 2, my - side / 2, side, side, side * 0.22f, edge,
+                  down ? FILL_HELD : FILL, EDGE);
+            mark(&into, b, mx, my, bw * 0.42f);
+        } else if (b < TOUCH_L1) {
+            /* Face buttons: round, with an edge. */
+            float r = bw * 0.58f, mx = bx + bw / 2.0f, my = by + bh / 2.0f;
             ex0 = (int)(mx - r) - 2;
             ey0 = (int)(my - r) - 2;
             ex1 = (int)(mx + r) + 3;
             ey1 = (int)(my + r) + 3;
             begin(ex0, ey0, ex1, ey1);
-            shape(&into, 1, mx - r, my - r, 2 * r, 2 * r, 0, arrow ? 0 : edge,
-                  down ? FILL_HELD : arrow ? FILL_ARROW : FILL, EDGE);
-            mark(&into, b, mx, my, arrow ? bw * 0.36f : bw * 0.5f);
+            shape(&into, 1, mx - r, my - r, 2 * r, 2 * r, 0, edge, down ? FILL_HELD : FILL, EDGE);
+            mark(&into, b, mx, my, bw * 0.55f);
         } else {
             /* Frames: the column's words, the top row's marks. */
             int mx = bx + bw / 2, my = by + bh / 2;
